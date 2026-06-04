@@ -46,7 +46,7 @@ export interface DigestLogEntry extends BaseEntity {
   /** ISO timestamp of the send. */
   sentAt: ISODateString;
   /** Delivery status. */
-  status: "sent" | "failed";
+  deliveryStatus: "sent" | "failed";
   /** Error message when status is "failed". */
   error: string | null;
 }
