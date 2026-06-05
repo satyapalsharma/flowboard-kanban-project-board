@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// PostgreSQL datasource. Override the URL via the DATABASE_URL env var.
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Application-level role assigned to a user account.
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+/// Role a user has within a specific team.
+enum TeamRole {
+  ADMIN
+  MEMBER
+}
+
+/// A registered account in the application.
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  passwordHash   String
+  name           String
+  role           UserRole  @default(MEMBER)
+  githubToken    String?   @db.VarChar(501)
+  githubUsername String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  memberships  Membership[]
+  repositories Repository[]
+
+  @@map("users")
+}
+
+/// A grouping of members who collaborate on repositories.
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  members        Membership[]
+  repositories   Repository[]
+
+  @@map("teams")
+}
+
+/// Join table linking a user to a team.
+model Membership {
+  id       String   @id @default(cuid())
+  teamId   String
+  userId   String
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+/// A tracked Git repository, optionally scoped to a team.
+model Repository {
+  id        String   @id @default(cuid())
+  name      String
+  fullName  String   @unique
+  url       String
+  teamId    String?
+  createdAt DateTime @default(now())
+
+  team   Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  users  User[]         @relation("UserRepositories")
+  commits CommitRecord[]
+
+  @@index([teamId])
+  @@map("repositories")
+}
+
+/// A commit synced from a remote repository.
+model CommitRecord {
+  id           String   @id @default(cuid())
+  repositoryId String
+  sha          String
+  message      String
+  authorName   String
+  authorEmail  String
+  committedAt  DateTime
+  createdAt    DateTime @default(now())
+
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, sha])
+  @@index([repositoryId, committedAt])
+  @@map("commit_records")
+}
