@@ -71,7 +71,7 @@ async function main() {
     },
   });
 
-  const frontendRepo = await prisma.repository.upsert({
+  await prisma.repository.upsert({
     where: { fullName: "acme/web-app" },
     update: {},
     create: {
@@ -123,25 +123,6 @@ async function main() {
       },
     });
   }
-
-  // Link both users to the repositories they contributed to.
-  await prisma.repository.update({
-    where: { id: backendRepo.id },
-    data: {
-      users: {
-        connect: [{ id: admin.id }, { id: member.id }],
-      },
-    },
-  });
-
-  await prisma.repository.update({
-    where: { id: frontendRepo.id },
-    data: {
-      users: {
-        connect: [{ id: member.id }],
-      },
-    },
-  });
 
   console.log("Seed completed successfully.");
   console.log("  Admin : admin@example.com / password123");
