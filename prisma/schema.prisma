@@ -22,18 +22,17 @@ enum TeamRole {
 
 /// A registered account in the application.
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
+  id             String   @id @default(cuid())
+  email          String   @unique
   passwordHash   String
   name           String
-  role           UserRole  @default(MEMBER)
-  githubToken    String?   @db.VarChar(501)
+  role           UserRole @default(MEMBER)
+  githubToken    String?  @db.VarChar(501)
   githubUsername String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  memberships  Membership[]
-  repositories Repository[]
+  memberships Membership[]
 
   @@map("users")
 }
@@ -44,8 +43,8 @@ model Team {
   name      String
   createdAt DateTime @default(now())
 
-  members        Membership[]
-  repositories   Repository[]
+  members      Membership[]
+  repositories Repository[]
 
   @@map("teams")
 }
@@ -75,8 +74,7 @@ model Repository {
   teamId    String?
   createdAt DateTime @default(now())
 
-  team   Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
-  users  User[]         @relation("UserRepositories")
+  team    Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
   commits CommitRecord[]
 
   @@index([teamId])
