@@ -2,11 +2,21 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { resolveCurrentUserId } from "@/lib/current-user";
-import { toAppError, NotFoundError, ForbiddenError, ConflictError } from "@/lib/errors";
+import {
+  toAppError,
+  NotFoundError,
+  ForbiddenError,
+  ConflictError,
+} from "@/lib/errors";
 
 const addMemberSchema = z.object({
   email: z.string().trim().email("A valid email is required"),
   role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
+});
+
+const assignRoleSchema = z.object({
+  memberId: z.string().min(1, "memberId is required"),
+  role: z.enum(["ADMIN", "MEMBER"]),
 });
 
 /** POST /api/teams/[id]/members — add a member directly (admin only). */
@@ -73,6 +83,70 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       },
       { status: 201 },
     );
+  } catch (error) {
+    return NextResponse.json(
+      { error: toAppError(error).message },
+      { status: toAppError(error).statusCode },
+    );
+  }
+}
+
+/**
+ * PATCH /api/teams/[id]/members — assign a role to an existing member
+ * (admin only).
+ */
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  try {
+    const userId = await resolveCurrentUserId(req);
+    const { id } = params;
+
+    const adminMembership = await prisma.membership.findUnique({
+      where: { teamId_userId: { teamId: id, userId } },
+    });
+    if (!adminMembership) {
+      throw new NotFoundError("Team not found");
+    }
+    if (adminMembership.role !== "ADMIN") {
+      throw new ForbiddenError("Only admins can change member roles");
+    }
+
+    const body = await req.json().catch(() => ({}));
+    const parsed = assignRoleSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid input" },
+        { status: 400 },
+      );
+    }
+
+    const membership = await prisma.membership.findUnique({
+      where: { id: parsed.data.memberId },
+      include: { user: true },
+    });
+    if (!membership || membership.teamId !== id) {
+      throw new NotFoundError("Member not found in this team");
+    }
+
+    const updated = await prisma.membership.update({
+      where: { id: membership.id },
+      data: { role: parsed.data.role },
+      include: { user: true },
+    });
+
+    return NextResponse.json({
+      member: {
+        id: updated.id,
+        teamId: updated.teamId,
+        userId: updated.userId,
+        role: updated.role,
+        joinedAt: updated.joinedAt.toISOString(),
+        user: {
+          id: updated.user.id,
+          email: updated.user.email,
+          name: updated.user.name,
+        },
+      },
+    });
   } catch (error) {
     return NextResponse.json(
       { error: toAppError(error).message },

@@ -12,10 +12,7 @@ interface ApiError {
   error?: string;
 }
 
-async function request<T>(
-  url: string,
-  init?: RequestInit,
-): Promise<T> {
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: {
@@ -42,7 +39,7 @@ interface CreateTeamResponse {
 interface InviteResponse {
   invite: { membershipId: string; status: "pending"; email: string; role: TeamRole };
 }
-interface AddMemberResponse {
+interface MemberResponse {
   member: TeamMember;
 }
 
@@ -128,11 +125,11 @@ export default function TeamManager() {
     if (!selectedId) return;
     setError(null);
     try {
-      const res = await request<TeamResponse>(`/api/teams/${selectedId}`, {
+      await request<{ team: Team }>(`/api/teams/${selectedId}`, {
         method: "PATCH",
         body: JSON.stringify({ name }),
       });
-      setDetail(res.team);
+      await loadDetail(selectedId);
       await refreshTeams();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -168,7 +165,7 @@ export default function TeamManager() {
           body: JSON.stringify({ email, role: memberRole }),
         });
       } else {
-        await request<AddMemberResponse>(`/api/teams/${selectedId}/members`, {
+        await request<MemberResponse>(`/api/teams/${selectedId}/members`, {
           method: "POST",
           body: JSON.stringify({ email, role: memberRole }),
         });
@@ -189,16 +186,9 @@ export default function TeamManager() {
     if (!window.confirm(`Set ${member.user.email} to ${capitalize(role)}?`)) return;
     setError(null);
     try {
-      // Re-add the membership with the new role (upsert semantics).
-      await request<{ success: boolean }>(`/api/teams/${detail.id}/members`, {
-        method: "POST",
-        body: JSON.stringify({
-          email: member.user.email,
-          role,
-        }),
-        // The conflict check would reject existing members, so we instead attempt
-        // and rely on the backend rejecting duplicates. For role changes we call
-        // PATCH semantics via a dedicated endpoint when available.
+      await request<MemberResponse>(`/api/teams/${detail.id}/members`, {
+        method: "PATCH",
+        body: JSON.stringify({ memberId, role }),
       });
       await loadDetail(detail.id);
     } catch (err) {
@@ -362,18 +352,16 @@ export default function TeamManager() {
                       <span className="ml-1 text-slate-500">{member.user.email}</span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={member.role}
-                      onChange={(e) =>
-                        handleRoleChange(member.id, e.target.value as TeamRole)
-                      }
-                      className="rounded-md border border-slate-300 px-2 py-1 text-xs"
-                    >
-                      <option value="ADMIN">Admin</option>
-                      <option value="MEMBER">Member</option>
-                    </select>
-                  </div>
+                  <select
+                    value={member.role}
+                    onChange={(e) =>
+                      handleRoleChange(member.id, e.target.value as TeamRole)
+                    }
+                    className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                  >
+                    <option value="ADMIN">Admin</option>
+                    <option value="MEMBER">Member</option>
+                  </select>
                 </li>
               ))}
             </ul>
