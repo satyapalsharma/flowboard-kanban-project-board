@@ -1,0 +1,24 @@
+// NOTE: Merge this User model definition into the existing schema.
+// The key extension is the addition of githubToken (String?) and
+// githubUsername (String?) columns on the User model.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  name           String?
+  image          String?
+  githubToken    String?
+  githubUsername String?
+  status         String    @default("active")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
