@@ -1,6 +1,5 @@
-// NOTE: Merge this User model definition into the existing schema.
-// The key extension is the addition of githubToken (String?) and
-// githubUsername (String?) columns on the User model.
+// Prisma schema for the velocity dashboard.
+// Uses PostgreSQL. Run `npx prisma migrate dev` to apply to a live DB.
 
 generator client {
   provider = "prisma-client-js"
@@ -11,14 +10,27 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
-  name           String?
-  image          String?
-  githubToken    String?
-  githubUsername String?
-  status         String    @default("active")
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+model Team {
+  id        String    @id @default(uuid())
+  name      String
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  commits   Commit[]
 }
+
+model CommitRecord {
+  id             String   @id @default(uuid())
+  commitHash     String
+  repositoryName String
+  authorEmail    String
+  message        String
+  authoredAt     DateTime
+  teamId         String
+  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@index([teamId, authoredAt])
+  @@index([authoredAt])
+}
+
+/// Handle inferred from `npm i -D prisma`.
+/// Generated client is consumed via the singleton in `src/lib/prisma.ts`.
