@@ -1,71 +1,49 @@
-/**
- * GitHub integration types.
- *
- * These mirror the subset of the GitHub REST API that DevSync consumes.
- * The client is lazy-loaded and fails gracefully when credentials are absent.
- */
-import type { BaseEntity, EntityId, ISODateString } from "./index";
+import type { BaseEntity } from "./index";
 
-/** A GitHub connection bound to a team. */
 export interface GitHubConnection extends BaseEntity {
-  teamId: EntityId;
-  /** GitHub org or owner name. */
-  owner: string;
-  /** OAuth access token (encrypted at rest in production). */
-  accessToken: string;
-  /** Scopes granted to the token. */
-  scopes: string[];
-  /** When the token was last verified against the GitHub API. */
-  lastVerifiedAt: ISODateString | null;
+  userId: string;
+  githubToken: string;
+  githubUsername: string;
+  githubUserId?: string;
+  scope?: string;
+  lastSyncedAt?: string;
 }
 
-/** A raw commit as returned by the GitHub API. */
 export interface GitHubCommit {
   sha: string;
-  repositoryName: string;
-  authorEmail: string;
-  authorName: string | null;
   message: string;
-  authoredAt: ISODateString;
-  additions: number;
-  deletions: number;
+  url: string;
+  author: string;
+  authorEmail?: string;
+  authorDate: string;
+  committerDate: string;
 }
 
-/** A repository as returned by the GitHub API. */
 export interface GitHubRepository {
+  id: string;
   name: string;
-  owner: string;
+  fullName: string;
+  url: string;
+  description: string | null;
+  isPrivate: boolean;
+  isFork: boolean;
   defaultBranch: string;
-  /** Whether the repo is private. */
-  private: boolean;
-  updatedAt: ISODateString;
+  updatedAt: string;
+  language: string | null;
+  stars: number;
 }
 
-/** Options for fetching commits from GitHub. */
 export interface FetchCommitsOptions {
-  owner: string;
-  repository: string;
-  /** ISO timestamp; only commits after this are returned. */
-  since: ISODateString;
-  /** ISO timestamp; only commits before this are returned. */
-  until?: ISODateString;
-  /** Max commits to fetch per page. */
+  since?: string;
+  until?: string;
+  page?: number;
   perPage?: number;
-  /** Max pages to fetch before stopping. */
-  maxPages?: number;
 }
 
-/** The result of a sync run against a team's repositories. */
 export interface SyncResult {
-  teamId: EntityId;
-  /** Number of commits newly ingested. */
-  ingested: number;
-  /** Number of commits skipped (already present). */
+  repo: string;
+  added: number;
+  updated: number;
   skipped: number;
-  /** Number of repositories scanned. */
-  repositoriesScanned: number;
-  /** Errors encountered per repository, keyed by repo name. */
-  errors: Record<string, string>;
-  startedAt: ISODateString;
-  finishedAt: ISODateString;
+  errors: number;
 }
