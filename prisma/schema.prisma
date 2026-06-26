@@ -1,100 +1,72 @@
+// Prisma schema for DevSync.
+// PostgreSQL is the production database provider.
+
 generator client {
   provider = "prisma-client-js"
 }
 
-// PostgreSQL datasource. Override the URL via the DATABASE_URL env var.
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-/// Application-level role assigned to a user account.
-enum UserRole {
-  ADMIN
-  MEMBER
-}
-
-/// Role a user has within a specific team.
-enum TeamRole {
-  ADMIN
-  MEMBER
-}
-
-/// A registered account in the application.
-model User {
-  id             String   @id @default(cuid())
-  email          String   @unique
-  passwordHash   String
-  name           String
-  role           UserRole @default(MEMBER)
-  githubToken    String?  @db.VarChar(501)
-  githubUsername String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  memberships Membership[]
-
-  @@map("users")
-}
-
-/// A grouping of members who collaborate on repositories.
+/// A team that groups members and tracks velocity together.
 model Team {
-  id        String   @id @default(cuid())
-  name      String
-  createdAt DateTime @default(now())
+  id              String   @id @default(uuid())
+  name            String
+  slug            String   @unique
+  description     String?
+  githubOrg       String?
+  repositoryNames String[]
+  ownerId         String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  status          String   @default("active")
 
-  members      Membership[]
   repositories Repository[]
-
-  @@map("teams")
+  commits      CommitRecord[]
 }
 
-/// Join table linking a user to a team.
-model Membership {
-  id       String   @id @default(cuid())
-  teamId   String
-  userId   String
-  role     TeamRole @default(MEMBER)
-  joinedAt DateTime @default(now())
-
-  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([teamId, userId])
-  @@index([userId])
-  @@map("memberships")
-}
-
-/// A tracked Git repository, optionally scoped to a team.
+/// A GitHub repository tracked by a team.
 model Repository {
-  id        String   @id @default(cuid())
-  name      String
-  fullName  String   @unique
-  url       String
-  teamId    String?
-  createdAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  name          String
+  owner         String
+  defaultBranch String   @default("main")
+  private       Boolean  @default(false)
+  teamId        String
+  team          Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  status        String   @default("active")
 
-  team    Team?           @relation(fields: [teamId], references: [id], onDelete: SetNull)
   commits CommitRecord[]
 
+  @@unique([teamId, name])
   @@index([teamId])
-  @@map("repositories")
 }
 
-/// A commit synced from a remote repository.
+/// A single commit captured from GitHub and attributed to a team.
 model CommitRecord {
-  id           String   @id @default(cuid())
-  repositoryId String
-  sha          String
-  message      String
-  authorName   String
-  authorEmail  String
-  committedAt  DateTime
-  createdAt    DateTime @default(now())
+  id             String   @id @default(uuid())
+  sha            String
+  repositoryName String
+  teamId         String
+  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  repositoryId   String?
+  repository     Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  authorId       String?
+  authorEmail    String
+  authorName     String?
+  message        String
+  authoredAt     DateTime
+  additions      Int      @default(0)
+  deletions      Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  status         String   @default("active")
 
-  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-
-  @@unique([repositoryId, sha])
-  @@index([repositoryId, committedAt])
-  @@map("commit_records")
+  @@unique([teamId, sha])
+  @@index([teamId, authoredAt])
+  @@index([repositoryId])
 }
