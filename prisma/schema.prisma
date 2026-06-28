@@ -1,5 +1,5 @@
 // Prisma schema for DevSync.
-// PostgreSQL is the production database provider.
+// Docs: https://pris.ly/d/prisma-schema
 
 generator client {
   provider = "prisma-client-js"
@@ -10,63 +10,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-/// A team that groups members and tracks velocity together.
-model Team {
-  id              String   @id @default(uuid())
-  name            String
-  slug            String   @unique
-  description     String?
-  githubOrg       String?
-  repositoryNames String[]
-  ownerId         String
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  status          String   @default("active")
-
-  repositories Repository[]
-  commits      CommitRecord[]
+enum DigestFrequency {
+  DAILY
+  WEEKLY
 }
 
-/// A GitHub repository tracked by a team.
-model Repository {
-  id            String   @id @default(uuid())
-  name          String
-  owner         String
-  defaultBranch String   @default("main")
-  private       Boolean  @default(false)
-  teamId        String
-  team          Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  updatedAt     DateTime @updatedAt
-  createdAt     DateTime @default(now())
-  status        String   @default("active")
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  commits CommitRecord[]
-
-  @@unique([teamId, name])
-  @@index([teamId])
-}
-
-/// A single commit captured from GitHub and attributed to a team.
-model CommitRecord {
-  id             String   @id @default(uuid())
-  sha            String
-  repositoryName String
-  teamId         String
-  team           Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
-  repositoryId   String?
-  repository     Repository? @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
-  authorId       String?
-  authorEmail    String
-  authorName     String?
-  message        String
-  authoredAt     DateTime
-  additions      Int      @default(0)
-  deletions      Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  status         String   @default("active")
-
-  @@unique([teamId, sha])
-  @@index([teamId, authoredAt])
-  @@index([repositoryId])
+  // Digest email preferences.
+  digestFrequency     DigestFrequency @default(WEEKLY)
+  digestIncludePRs    Boolean         @default(true)
+  digestIncludeCommits Boolean         @default(true)
 }
