@@ -10,20 +10,74 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum DigestFrequency {
-  DAILY
-  WEEKLY
+enum UserRole {
+  ADMIN
+  MEMBER
+}
+
+enum TeamRole {
+  ADMIN
+  MEMBER
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id             String   @id @default(cuid())
+  email          String   @unique
+  passwordHash   String
+  name           String
+  role           UserRole @default(MEMBER)
+  githubToken    String?
+  githubUsername String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  // Digest email preferences.
-  digestFrequency     DigestFrequency @default(WEEKLY)
-  digestIncludePRs    Boolean         @default(true)
-  digestIncludeCommits Boolean         @default(true)
+  memberships Membership[]
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+  repositories Repository[]
+}
+
+model Membership {
+  id       String   @id @default(cuid())
+  teamId   String
+  userId   String
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
+}
+
+model Repository {
+  id       String  @id @default(cuid())
+  name     String
+  fullName String  @unique
+  url      String
+  teamId   String?
+
+  team  Team?          @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  commits CommitRecord[]
+}
+
+model CommitRecord {
+  id           String   @id @default(cuid())
+  repositoryId String
+  sha          String
+  message      String
+  authorName   String
+  authorEmail  String
+  committedAt  DateTime
+  createdAt    DateTime @default(now())
+
+  repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, sha])
 }
