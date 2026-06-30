@@ -5,12 +5,12 @@ import {
   NotFoundError,
   RateLimitError,
   UnauthorizedError,
-} from "@/src/lib/errors";
+} from "@/lib/errors";
 import type {
   FetchCommitsOptions,
   GitHubCommit,
   GitHubRepository,
-} from "@/src/types/github";
+} from "@/types/github";
 
 export const GITHUB_AUTH_URL = "https://github.com/login/oauth/authorize";
 export const GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token";

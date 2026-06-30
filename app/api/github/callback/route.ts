@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { handleApiError } from "@/src/lib/api";
-import { requireUser } from "@/src/lib/auth";
+import { handleApiError } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
 import {
   exchangeCodeForToken,
   fetchGitHubUser,
-} from "@/src/lib/github";
-import { db } from "@/src/lib/db";
+} from "@/lib/github";
+import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
