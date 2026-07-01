@@ -1,4 +1,4 @@
-import TeamManager from "@/components/TeamManager";
+import TeamManager from "../../components/TeamManager";
 
 export const metadata = {
   title: "Team Management",
