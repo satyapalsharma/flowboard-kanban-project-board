@@ -5,7 +5,7 @@ import {
   exchangeCodeForToken,
   fetchGitHubUser,
 } from "@/lib/github";
-import { db } from "@/lib/db";
+import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +50,7 @@ export async function GET(
     const githubUser = await fetchGitHubUser(token);
     const user = await requireUser();
 
-    await db.user.update({
+    await prisma.user.update({
       where: { id: user.id },
       data: {
         githubToken: token,
