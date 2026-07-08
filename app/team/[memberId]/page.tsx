@@ -1,47 +1,51 @@
-import { notFound } from 'next/navigation';
-import type { Metadata } from 'next';
-import CommitChart from '@/components/team/CommitChart';
-import StatsCards from '@/components/team/StatsCards';
-import RecentCommits from '@/components/team/RecentCommits';
-import type { MemberApiError, MemberApiResponse, MemberProfile } from '@/types/member';
+import type { Metadata } from "next";
+import Link from "next/link";
+import CommitChart from "@/components/team/CommitChart";
+import type { MemberProfile } from "@/lib/members/types";
 
 interface PageProps {
-  params: Promise<{ memberId: string }>;
+  params: Promise<{ memberId: string }> | { memberId: string };
 }
 
+type MemberApiError = { error: string };
+
 async function fetchMember(memberId: string): Promise<MemberProfile | null> {
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const res = await fetch(`${baseUrl}/api/members/${memberId}`, {
-    cache: 'no-store',
+    cache: "no-store",
   });
-
-  if (!res.ok) {
-    if (res.status === 404) return null;
-    throw new Error(`Failed to load member: ${res.status}`);
-  }
-
-  const data = (await res.json()) as MemberApiResponse | MemberApiError;
-  if ('error' in data) {
-    throw new Error(data.error);
-  }
-
-  return data.member;
+  if (!res.ok) return null;
+  const data = (await res.json()) as MemberProfile | MemberApiError;
+  if ("error" in data) return null;
+  return data;
 }
 
 function getInitials(name: string): string {
   return name
-    .split(' ')
+    .split(" ")
     .filter(Boolean)
     .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
+    .map((n) => n[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function shortSha(sha: string): string {
+  return sha.slice(0, 7);
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { memberId } = await params;
   const member = await fetchMember(memberId);
-  if (!member) return { title: 'Member Not Found' };
-  return { title: `${member.name} — Team Member` };
+  if (!member) return { title: "Team Member" };
+  return { title: `${member.name} | Team Member` };
 }
 
 export default async function TeamMemberPage({ params }: PageProps) {
@@ -49,64 +53,117 @@ export default async function TeamMemberPage({ params }: PageProps) {
   const member = await fetchMember(memberId);
 
   if (!member) {
-    notFound();
+    return (
+      <main className="mx-auto max-w-5xl px-4 py-10">
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+          <h1 className="text-xl font-semibold text-slate-900">Member not found</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            We couldn&apos;t find a team member with that id.
+          </p>
+          <Link
+            href="/teams"
+            className="mt-6 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Back to teams
+          </Link>
+        </div>
+      </main>
+    );
   }
 
+  const stats = [
+    { label: "Total commits", value: member.stats.totalCommits.toLocaleString() },
+    { label: "Commits / week", value: member.stats.commitsPerWeek.toLocaleString() },
+    { label: "Current streak", value: `${member.stats.currentStreak} days` },
+    { label: "Longest streak", value: `${member.stats.longestStreak} days` },
+    { label: "Active days", value: member.stats.activeDays.toLocaleString() },
+  ];
+
   return (
-    <main className="min-h-screen bg-slate-50">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        {/* Header */}
-        <header className="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-2xl font-bold text-white shadow-md">
+    <main className="mx-auto max-w-5xl px-4 py-8">
+      <Link href="/teams" className="text-sm text-indigo-600 hover:underline">
+        ← Back to teams
+      </Link>
+
+      <header className="mt-6 flex items-center gap-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        {member.avatarUrl ? (
+          <img
+            src={member.avatarUrl}
+            alt={member.name}
+            className="h-20 w-20 rounded-full object-cover"
+          />
+        ) : (
+          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-indigo-600 text-2xl font-semibold text-white">
             {getInitials(member.name)}
           </div>
-          <div className="min-w-0">
-            <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-              {member.name}
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">{member.email}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                {member.role}
+        )}
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">{member.name}</h1>
+          <p className="text-slate-500">{member.email}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700">
+              {member.role}
+            </span>
+            {member.teams.map((t) => (
+              <span
+                key={t.id}
+                className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700"
+              >
+                {t.name}
               </span>
-              {member.teams.map((team) => (
-                <span
-                  key={team.id}
-                  className="rounded-full bg-slate-200 px-3 py-1 text-xs font-medium text-slate-700"
-                >
-                  {team.name}
-                </span>
-              ))}
-            </div>
+            ))}
           </div>
-        </header>
+        </div>
+      </header>
 
-        {/* Stats cards */}
-        <section className="mt-10">
-          <StatsCards stats={member.stats} />
-        </section>
-
-        {/* Commit chart */}
-        <section className="mt-10 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Commits Over Time
-            </h2>
-            <span className="text-xs text-slate-400">Last 12 weeks</span>
+      <section className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {stats.map((s) => (
+          <div
+            key={s.label}
+            className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <p className="text-sm text-slate-500">{s.label}</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{s.value}</p>
           </div>
-          <div className="h-72">
-            <CommitChart data={member.stats.weeklyCommits} />
-          </div>
-        </section>
+        ))}
+      </section>
 
-        {/* Recent commits */}
-        <section className="mt-10 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="mb-2 text-lg font-semibold text-slate-900">
-            Recent Commits
-          </h2>
-          <RecentCommits commits={member.recentCommits} />
-        </section>
-      </div>
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900">Commit activity</h2>
+        <p className="text-sm text-slate-500">Commits per week over the tracked period</p>
+        <div className="mt-4">
+          {member.commitsPerWeek.length > 0 ? (
+            <CommitChart data={member.commitsPerWeek} />
+          ) : (
+            <p className="py-12 text-center text-sm text-slate-400">
+              No commit activity recorded yet.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900">Recent commits</h2>
+        <ul className="mt-4 divide-y divide-slate-100">
+          {member.recentActivity.length === 0 ? (
+            <li className="py-6 text-center text-sm text-slate-400">No recent commits.</li>
+          ) : (
+            member.recentActivity.map((c) => (
+              <li key={c.id} className="flex items-start justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <p className="whitespace-pre-line break-words font-medium text-slate-800">
+                    {c.message}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    {c.repo ?? "unknown repo"} · {shortSha(c.sha)}
+                  </p>
+                </div>
+                <span className="shrink-0 text-xs text-slate-500">{formatDate(c.date)}</span>
+              </li>
+            ))
+          )}
+        </ul>
+      </section>
     </main>
   );
 }
