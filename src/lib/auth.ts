@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { hash, compare } from "bcryptjs";
 import { headers } from "next/headers";
 import { db } from "./db";
@@ -111,7 +111,9 @@ export function verifyToken(token: string): JwtPayload | null {
 }
 
 /** Extract the bearer token from an Authorization header value. */
-export function extractBearerToken(authorization: string | null): string | null {
+export function extractBearerToken(
+  authorization: string | null
+): string | null {
   if (!authorization) {
     return null;
   }
@@ -124,9 +126,7 @@ export function extractBearerToken(authorization: string | null): string | null 
  * Authorization header (set by the middleware after JWT verification).
  * Returns null when no valid identity is present.
  */
-export async function getSessionUser(
-  request: Request
-): Promise<User | null> {
+export async function getSessionUser(request: Request): Promise<User | null> {
   const token = extractBearerToken(request.headers.get("authorization"));
   const payload = token ? verifyToken(token) : null;
   if (!payload) {
@@ -167,9 +167,4 @@ export async function requireUser(): Promise<User> {
     throw new UnauthorizedError("Authentication required");
   }
   return user;
-}
-
-/** Generate a random opaque token (used for CSRF / OAuth state). */
-export function newToken(bytes = 32): string {
-  return randomBytes(bytes).toString("hex");
 }
