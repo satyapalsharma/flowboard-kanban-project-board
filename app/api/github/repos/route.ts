@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { handleApiError } from "@/src/lib/api";
-import { requireUser } from "@/src/lib/auth";
-import { fetchUserRepos } from "@/src/lib/github";
-import { UnauthorizedError } from "@/src/lib/errors";
+import { handleApiError } from "@/lib/api";
+import { requireUser } from "@/lib/auth";
+import { fetchUserRepos } from "@/lib/github";
+import { UnauthorizedError } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 

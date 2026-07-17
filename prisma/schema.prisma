@@ -30,6 +30,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  // GitHub OAuth integration.
+  githubToken    String?
+  githubUsername String?
+
   // Digest email preferences.
   digestFrequency     DigestFrequency @default(WEEKLY)
   digestIncludePRs    Boolean         @default(true)
