@@ -15,27 +15,44 @@ enum DigestFrequency {
   WEEKLY
 }
 
-/// Global application roles for the authenticated user.
-enum UserRole {
+enum TeamRole {
   ADMIN
   MEMBER
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String?
-  role         UserRole @default(MEMBER)
-  name         String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  // GitHub OAuth integration.
-  githubToken    String?
-  githubUsername String?
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Digest email preferences.
   digestFrequency     DigestFrequency @default(WEEKLY)
   digestIncludePRs    Boolean         @default(true)
-  digestIncludeCommits Boolean         @default(true)
+  digestIncludeCommits Boolean        @default(true)
+
+  // Team memberships owned by this user.
+  memberships Membership[]
+}
+
+model Team {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+}
+
+model Membership {
+  id       String   @id @default(cuid())
+  teamId   String
+  userId   String
+  role     TeamRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([teamId, userId])
 }
