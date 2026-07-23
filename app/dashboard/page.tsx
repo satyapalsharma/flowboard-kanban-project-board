@@ -1,134 +1,83 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import VelocityTrendChart, {
-  type VelocityTrendPoint,
-} from "@/components/VelocityTrendChart";
+import { useSearchParams } from "next/navigation";
+import CommitChart from "@/components/team/CommitChart";
+import ActivityFeed from "@/components/ActivityFeed";
 
-/** Number of days in the fixed lookback window (last 4 weeks). */
-const LOOKBACK_DAYS = 28;
+interface VelocityTrendPoint {
+  week: string;
+  count: number;
+}
 
 interface VelocityApiResponse {
-  buckets?: Array<{ date: string; commits: number }>;
-  points?: Array<{ date: string; commits: number }>;
-  report?: {
-    buckets?: Array<{ date: string; commits: number }>;
-  };
+  points: VelocityTrendPoint[];
 }
 
-/**
- * Defensively normalizes the /api/velocity response into the shape
- * expected by VelocityTrendChart, tolerating a few common payload shapes.
- */
-function toTrendPoints(data: unknown): VelocityTrendPoint[] {
-  if (!data || typeof data !== "object") {
-    return [];
-  }
-
-  const body = data as VelocityApiResponse;
-  const raw =
-    body.points ?? body.buckets ?? body.report?.buckets ?? [];
-
-  if (!Array.isArray(raw)) {
-    return [];
-  }
-
-  return raw
-    .filter(
-      (point): point is { date: string; commits: number } =>
-        !!point &&
-        typeof point.date === "string" &&
-        typeof point.commits === "number"
-    )
-    .map((point) => ({
-      date: point.date,
-      commits: point.commits,
-    }));
-}
+const LOOKBACK_DAYS = 28;
 
 export default function DashboardPage() {
-  const [points, setPoints] = useState<VelocityTrendPoint[]>([]);
+  const searchParams = useSearchParams();
+  const teamId = searchParams.get("teamId") ?? "";
+
+  const [velocityData, setVelocityData] = useState<VelocityTrendPoint[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadVelocity = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
-    const until = new Date();
-    const since = new Date(until);
-    since.setDate(since.getDate() - LOOKBACK_DAYS);
-
-    const params = new URLSearchParams({
-      since: since.toISOString(),
-      until: until.toISOString(),
-    });
+    if (!teamId) {
+      setVelocityData([]);
+      setLoading(false);
+      return;
+    }
 
     try {
-      const res = await fetch(`/api/velocity?${params.toString()}`, {
-        headers: { Accept: "application/json" },
-      });
+      setLoading(true);
+      const until = new Date();
+      const since = new Date(until);
+      since.setDate(until.getDate() - LOOKBACK_DAYS);
 
+      const res = await fetch(
+        `/api/velocity?teamId=${encodeURIComponent(teamId)}&since=${since.toISOString()}&until=${until.toISOString()}`
+      );
       if (!res.ok) {
-        throw new Error(`Failed to load velocity data (${res.status})`);
+        throw new Error("Failed to load velocity");
       }
-
-      const data: unknown = await res.json();
-      setPoints(toTrendPoints(data));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load velocity data");
+      const data: VelocityApiResponse = await res.json();
+      setVelocityData(Array.isArray(data?.points) ? data.points : []);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load velocity");
+      setVelocityData([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [teamId]);
 
   useEffect(() => {
     void loadVelocity();
   }, [loadVelocity]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Team velocity over the last 4 sprints (weeks).
-        </p>
-      </div>
+    <main className="dashboard">
+      <h1>Dashboard</h1>
 
-      <section className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        <h2 className="mb-4 text-lg font-semibold text-gray-800">
-          Velocity Trend
-        </h2>
+      {error && <p className="error">{error}</p>}
 
-        {loading && (
-          <div className="flex h-72 items-center justify-center text-sm text-gray-500">
-            Loading velocity data…
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="flex h-72 flex-col items-center justify-center gap-3 text-center">
-            <p className="text-sm text-red-600">{error}</p>
-            <button
-              type="button"
-              onClick={() => void loadVelocity()}
-              className="rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && points.length === 0 && (
-          <div className="flex h-72 items-center justify-center text-sm text-gray-500">
-            No velocity data available for the last 4 weeks.
-          </div>
-        )}
-
-        {!loading && !error && points.length > 0 && (
-          <VelocityTrendChart data={points} />
+      {/* Velocity chart */}
+      <section className="card">
+        <header className="card-header">
+          <h2>Velocity</h2>
+        </header>
+        {loading ? (
+          <p className="muted">Loading velocity…</p>
+        ) : (
+          <CommitChart data={velocityData} />
         )}
       </section>
+
+      {/* Recent activity feed */}
+      <ActivityFeed teamId={teamId} />
     </main>
   );
 }
