@@ -1,87 +1,75 @@
-'use client';
+"use client";
 
 import {
+  CategoryScale,
   Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
-  Legend,
   Filler,
-} from 'chart.js';
-import { Line } from 'react-chartjs-2';
-import type { WeeklyCommit } from '@/types/member';
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Title,
-  Tooltip,
   Legend,
-  Filler
-);
+  LinearScale,
+  LineElement,
+  PointElement,
+  Tooltip,
+} from "chart.js";
+import { Line } from "react-chartjs-2";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
+
+export interface CommitChartPoint {
+  week: string;
+  commits: number;
+}
 
 interface CommitChartProps {
-  data: WeeklyCommit[];
+  data: CommitChartPoint[];
 }
 
 export default function CommitChart({ data }: CommitChartProps) {
   const labels = data.map((d) => d.week);
-  const values = data.map((d) => d.count);
+  const values = data.map((d) => d.commits);
+
+  const chartData = {
+    labels,
+    datasets: [
+      {
+        label: "Commits",
+        data: values,
+        borderColor: "#6366f1",
+        backgroundColor: "rgba(99, 102, 241, 0.1)",
+        fill: true,
+        tension: 0.35,
+        pointBackgroundColor: "#6366f1",
+        pointRadius: 4,
+      },
+    ],
+  };
+
+  const options = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx: { parsed: { y: number } }) => `${ctx.parsed.y} commits`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { maxRotation: 45, font: { size: 11 } },
+      },
+      y: {
+        beginAtZero: true,
+        grid: { color: "rgba(0,0,0,0.06)" },
+        ticks: { precision: 0 },
+      },
+    },
+  };
 
   return (
-    <div className="w-full">
-      <Line
-        data={{
-          labels,
-          datasets: [
-            {
-              label: 'Commits',
-              data: values,
-              borderColor: 'rgb(59, 130, 246)',
-              backgroundColor: 'rgba(59, 130, 246, 0.15)',
-              fill: true,
-              tension: 0.35,
-              pointBackgroundColor: 'rgb(59, 130, 246)',
-              pointRadius: 4,
-            },
-          ],
-        }}
-        options={{
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: {
-            legend: {
-              display: false,
-            },
-            tooltip: {
-              callbacks: {
-                label: (ctx) => `${ctx.parsed.y} commits`,
-              },
-            },
-          },
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: {
-                precision: 0,
-              },
-              grid: {
-                color: 'rgba(148, 163, 184, 0.15)',
-              },
-            },
-            x: {
-              grid: {
-                display: false,
-              },
-            },
-          },
-        }}
-      />
+    <div className="relative h-72 w-full">
+      <Line data={chartData} options={options} />
     </div>
   );
 }

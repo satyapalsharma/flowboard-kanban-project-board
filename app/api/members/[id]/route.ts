@@ -1,58 +1,48 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { computeCommitStats } from '@/lib/member-stats';
-import type { MemberProfile } from '@/types/member';
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { computeCommitStats } from "@/lib/members/stats";
+import type { MemberProfile } from "@/lib/members/types";
+
+export const dynamic = "force-dynamic";
 
 type RouteContext = {
-  params: Promise<{ id: string }>;
+  params: { id: string };
 };
 
 export async function GET(request: NextRequest, context: RouteContext) {
-  try {
-    const { id } = await context.params;
+  const { id } = context.params;
 
-    const member = await prisma.member.findUnique({
-      where: { id },
-      include: {
-        teams: true,
+  const member = await prisma.member.findUnique({
+    where: { id },
+    include: {
+      memberships: {
+        include: { team: true },
       },
-    });
+    },
+  });
 
-    if (!member) {
-      return NextResponse.json({ error: 'Member not found' }, { status: 404 });
-    }
-
-    const commits = await prisma.commitRecord.findMany({
-      where: { authorEmail: member.email },
-      orderBy: { committedAt: 'desc' },
-      take: 50,
-    });
-
-    const stats = computeCommitStats(commits);
-
-    const profile: MemberProfile = {
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      role: member.role,
-      teams: member.teams.map((t) => ({ id: t.id, name: t.name })),
-      stats,
-      recentCommits: commits.map((c) => ({
-        id: c.id,
-        authorEmail: c.authorEmail,
-        message: c.message,
-        committedAt: c.committedAt.toISOString(),
-        sha: c.sha ?? null,
-        repository: c.repository ?? null,
-      })),
-    };
-
-    return NextResponse.json({ member: profile });
-  } catch (error) {
-    console.error('Failed to load member profile:', error);
-    return NextResponse.json(
-      { error: 'Internal server error' },
-      { status: 500 }
-    );
+  if (!member) {
+    return NextResponse.json({ error: "Member not found" }, { status: 404 });
   }
+
+  const commits = await prisma.commitRecord.findMany({
+    where: { authorEmail: member.email },
+    orderBy: { committedAt: "desc" },
+  });
+
+  const { stats, commitsPerWeek, recentActivity } = computeCommitStats(commits);
+
+  const profile: MemberProfile = {
+    id: member.id,
+    name: member.name,
+    email: member.email,
+    role: member.role,
+    avatarUrl: member.avatarUrl,
+    teams: member.memberships.map((m) => ({ id: m.team.id, name: m.team.name })),
+    stats,
+    commitsPerWeek,
+    recentActivity,
+  };
+
+  return NextResponse.json(profile);
 }
