@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type {
   Team,
   TeamDetail,
@@ -45,9 +45,17 @@ interface MemberResponse {
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 
+/** Case-insensitive substring match against a list of candidate strings. */
+function matchesQuery(query: string, ...values: (string | null | undefined)[]): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return values.some((v) => (v ?? "").toLowerCase().includes(q));
+}
+
 /**
  * TeamManager: lists the current user's teams, allows creating a new team, and
- * shows selected team details with members and role assignment.
+ * shows selected team details with members and role assignment. A search bar at
+ * the top filters the displayed teams and members by name (case-insensitive).
  */
 export default function TeamManager() {
   const [teams, setTeams] = useState<Team[]>([]);
@@ -55,6 +63,9 @@ export default function TeamManager() {
   const [detail, setDetail] = useState<TeamDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Search state
+  const [query, setQuery] = useState("");
 
   // Create form state
   const [newName, setNewName] = useState("");
@@ -100,6 +111,20 @@ export default function TeamManager() {
       setError(e instanceof Error ? e.message : String(e)),
     );
   }, [selectedId, loadDetail]);
+
+  // Client-side, case-insensitive filtering of teams by name.
+  const filteredTeams = useMemo(
+    () => teams.filter((team) => matchesQuery(query, team.name)),
+    [teams, query],
+  );
+
+  // Client-side, case-insensitive filtering of the selected team's members by name/email.
+  const filteredMembers = useMemo(() => {
+    if (!detail) return [];
+    return detail.members.filter((member) =>
+      matchesQuery(query, member.user.name, member.user.email),
+    );
+  }, [detail, query]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +225,30 @@ export default function TeamManager() {
     <div className="mx-auto max-w-3xl space-y-8 p-6">
       <h1 className="text-2xl font-bold">Team Management</h1>
 
+      {/* Search bar */}
+      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+        <label htmlFor="team-search" className="mb-1 block text-sm font-medium text-slate-700">
+          Search teams and members
+        </label>
+        <input
+          id="team-search"
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by team or member name..."
+          aria-label="Search teams and members by name"
+          autoComplete="off"
+          className="w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
+        />
+        <p className="mt-1 text-xs text-slate-400" aria-live="polite">
+          {query.trim()
+            ? `${filteredTeams.length} team${filteredTeams.length === 1 ? "" : "s"} and ${
+                filteredMembers.length
+              } member${filteredMembers.length === 1 ? "" : "s"} match`
+            : "Showing all teams and members"}
+        </p>
+      </div>
+
       {/* Create team form */}
       <form
         onSubmit={handleCreate}
@@ -232,11 +281,15 @@ export default function TeamManager() {
       {/* Team list */}
       <div className="space-y-4">
         <h2 className="text-lg font-semibold">Your Teams</h2>
-        {teams.length === 0 && !loading ? (
-          <p className="text-sm text-slate-500">No teams yet. Create one above.</p>
+        {filteredTeams.length === 0 && !loading ? (
+          <p className="text-sm text-slate-500">
+            {query.trim()
+              ? "No teams match your search."
+              : "No teams yet. Create one above."}
+          </p>
         ) : (
           <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
-            {teams.map((team) => (
+            {filteredTeams.map((team) => (
               <li key={team.id}>
                 <button
                   type="button"
@@ -341,30 +394,38 @@ export default function TeamManager() {
           {/* Members list */}
           <div className="mt-5">
             <h3 className="mb-2 text-sm font-semibold text-slate-700">Members</h3>
-            <ul className="divide-y divide-slate-100">
-              {detail.members.map((member) => (
-                <li key={member.id} className="flex items-center justify-between py-2">
-                  <div className="text-sm">
-                    <span className="font-medium">
-                      {member.user.name ?? member.user.email}
-                    </span>
-                    {member.user.name && (
-                      <span className="ml-1 text-slate-500">{member.user.email}</span>
-                    )}
-                  </div>
-                  <select
-                    value={member.role}
-                    onChange={(e) =>
-                      handleRoleChange(member.id, e.target.value as TeamRole)
-                    }
-                    className="rounded-md border border-slate-300 px-2 py-1 text-xs"
-                  >
-                    <option value="ADMIN">Admin</option>
-                    <option value="MEMBER">Member</option>
-                  </select>
-                </li>
-              ))}
-            </ul>
+            {filteredMembers.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                {query.trim()
+                  ? "No members match your search."
+                  : "No members in this team yet."}
+              </p>
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {filteredMembers.map((member) => (
+                  <li key={member.id} className="flex items-center justify-between py-2">
+                    <div className="text-sm">
+                      <span className="font-medium">
+                        {member.user.name ?? member.user.email}
+                      </span>
+                      {member.user.name && (
+                        <span className="ml-1 text-slate-500">{member.user.email}</span>
+                      )}
+                    </div>
+                    <select
+                      value={member.role}
+                      onChange={(e) =>
+                        handleRoleChange(member.id, e.target.value as TeamRole)
+                      }
+                      className="rounded-md border border-slate-300 px-2 py-1 text-xs"
+                    >
+                      <option value="ADMIN">Admin</option>
+                      <option value="MEMBER">Member</option>
+                    </select>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </section>
       )}
