@@ -20,6 +20,19 @@ enum TeamRole {
   MEMBER
 }
 
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
+enum WorkItemStatus {
+  TODO
+  IN_PROGRESS
+  REVIEW
+  DONE
+}
+
 model User {
   id             String   @id @default(cuid())
   email          String   @unique
@@ -41,6 +54,8 @@ model Team {
 
   memberships Membership[]
   repositories Repository[]
+  sprints     Sprint[]
+  workItems   WorkItem[]
 }
 
 model Membership {
@@ -80,4 +95,40 @@ model CommitRecord {
   repository Repository @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
 
   @@unique([repositoryId, sha])
+}
+
+model Sprint {
+  id        String       @id @default(cuid())
+  teamId    String
+  name      String
+  startDate DateTime
+  endDate   DateTime
+  status    SprintStatus @default(PLANNED)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  team      Team        @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  workItems WorkItem[]
+
+  @@index([teamId, status])
+  @@index([teamId, endDate])
+}
+
+model WorkItem {
+  id          String           @id @default(cuid())
+  teamId      String
+  sprintId    String?
+  title       String
+  status      WorkItemStatus   @default(TODO)
+  points      Int              @default(0)
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  team   Team?   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  sprint Sprint? @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+
+  @@index([teamId, status])
+  @@index([teamId, completedAt])
+  @@index([sprintId])
 }
