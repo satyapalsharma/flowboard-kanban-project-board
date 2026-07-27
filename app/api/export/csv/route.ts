@@ -51,6 +51,103 @@ export interface ExportRow {
   lastActive: string;
 }
 
+type CommitDate = { date: Date };
+
+/** Group commits by author email and derive per-member velocity metrics. */
+function buildRows(
+  teamId: string,
+  teamName: string,
+  accountNames: Map<string, string>,
+  commits: { authorEmail: string | null; committedAt: Date }[],
+): ExportRow[] {
+  const grouped = new Map<string, CommitDate[]>();
+
+  for (const commit of commits) {
+    const key = commit.authorEmail?.trim().toLowerCase() || "unknown";
+    const entry = grouped.get(key);
+    const record = { date: commit.committedAt };
+    if (entry) entry.push(record);
+    else grouped.set(key, [record]);
+  }
+
+  const today = startOfUtcDay(new Date());
+  const rows: ExportRow[] = [];
+
+  Array.from(grouped.entries()).forEach(([email, memberCommits]) => {
+    const name = accountNames.get(email) ?? "Unknown";
+    const dates: Date[] = memberCommits.map((c) => new Date(c.date));
+    const totalCommits = dates.length;
+
+    const weekMap = new Map<string, number>();
+    const daySet = new Set<string>();
+
+    dates.forEach((d) => {
+      const weekKey = startOfUtcWeek(d).toISOString().slice(0, 10);
+      weekMap.set(weekKey, (weekMap.get(weekKey) ?? 0) + 1);
+      daySet.add(startOfUtcDay(d).toISOString());
+    });
+
+    const activeWeeks = weekMap.size;
+    const commitsPerWeek =
+      activeWeeks > 0 ? Math.round((totalCommits / activeWeeks) * 10) / 10 : 0;
+
+    const sortedDays = Array.from(daySet).sort();
+    let longestStreak = 0;
+    let running = 0;
+    let prev: string | null = null;
+
+    sortedDays.forEach((key) => {
+      if (prev && new Date(key).getTime() - new Date(prev).getTime() === MS_PER_DAY) {
+        running += 1;
+      } else {
+        running = 1;
+      }
+      longestStreak = Math.max(longestStreak, running);
+      prev = key;
+    });
+
+    let currentStreak = 0;
+    if (sortedDays.length > 0) {
+      const lastKey = sortedDays[sortedDays.length - 1];
+      const diffDays = Math.round(
+        (today.getTime() - new Date(lastKey).getTime()) / MS_PER_DAY,
+      );
+      if (diffDays <= 1) {
+        currentStreak = 1;
+        const cursor = new Date(lastKey);
+        while (daySet.has(startOfUtcDay(cursor).toISOString())) {
+          cursor.setUTCDate(cursor.getUTCDate() - 1);
+        }
+        const trailing = Math.round(
+          (today.getTime() - new Date(lastKey).getTime()) / MS_PER_DAY,
+        );
+        currentStreak = Math.min(trailing + 1, sortedDays.length);
+      }
+    }
+
+    const lastSevenAgo = new Date(today.getTime() - 6 * MS_PER_DAY);
+    const commitsLast7Days = dates.filter((d) => d >= lastSevenAgo).length;
+
+    const lastActive = sortedDays.length > 0 ? sortedDays[sortedDays.length - 1] : "";
+
+    rows.push({
+      teamId,
+      teamName,
+      memberName: name,
+      memberEmail: email,
+      totalCommits,
+      commitsPerWeek,
+      activeWeeks,
+      currentStreak,
+      longestStreak,
+      commitsLast7Days,
+      lastActive,
+    });
+  });
+
+  return rows;
+}
+
 /**
  * GET /api/export/csv?teamId=<id>
  *
@@ -78,7 +175,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         where: { teamId: team.id },
         include: { user: true },
       });
-      const accountMap = new Map(accounts.map((a) => [a.user.email, a.user]));
+      const accountNames = new Map(
+        accounts.map((a) => [a.user.email, a.user.name]),
+      );
 
       const repositories = await prisma.repository.findMany({
         where: { teamId: team.id },
@@ -96,92 +195,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         },
       });
 
-      const grouped = new Map<string, { date: Date }[]>();
-
-      for (const commit of commits) {
-        const key = commit.authorEmail?.trim().toLowerCase() || "unknown";
-        const list = grouped.get(key);
-        if (list) list.push({ date: commit.committedAt });
-        else grouped.set(key, [{ date: commit.committedAt }]);
-      }
-
-      const today = startOfUtcDay(new Date());
-
-      for (const [email, memberCommits] of grouped) {
-        const name = accountMap.get(email)?.name ?? "Unknown";
-        const dates = memberCommits.map((c) => new Date(c.date));
-        const totalCommits = dates.length;
-
-        const weekMap = new Map<string, number>();
-        const daySet = new Set<string>();
-
-        for (const d of dates) {
-          const weekKey = startOfUtcWeek(d).toISOString().slice(0, 10);
-          weekMap.set(weekKey, (weekMap.get(weekKey) ?? 0) + 1);
-          daySet.add(startOfUtcDay(d).toISOString());
-        }
-
-        const activeWeeks = weekMap.size;
-        const commitsPerWeek =
-          activeWeeks > 0 ? Math.round((totalCommits / activeWeeks) * 10) / 10 : 0;
-
-        const sortedDays = Array.from(daySet).sort();
-        let longestStreak = 0;
-        let running = 0;
-        let prev: string | null = null;
-        for (const key of sortedDays) {
-          if (prev && new Date(key).getTime() - new Date(prev).getTime() === MS_PER_DAY) {
-            running += 1;
-          } else {
-            running = 1;
-          }
-          longestStreak = Math.max(longestStreak, running);
-          prev = key;
-        }
-
-        let currentStreak = 0;
-        if (daySet.size > 0) {
-          const daySetOrdered = Array.from(daySet).sort();
-          const lastKey = daySetOrdered[daySetOrdered.length - 1];
-          const diffDays =
-            Math.round(
-              (today.getTime() - new Date(lastKey).getTime()) / MS_PER_DAY,
-            );
-          if (diffDays <= 1) {
-            currentStreak = 1;
-            const cursor = new Date(lastKey);
-            while (daySet.has(startOfUtcDay(cursor).toISOString())) {
-              cursor.setUTCDate(cursor.getUTCDate() - 1);
-            }
-            currentStreak = Math.round(
-              (today.getTime() -
-                new Date(lastKey).getTime() +
-                MS_PER_DAY) /
-                MS_PER_DAY,
-            );
-            currentStreak = Math.min(currentStreak, daySet.size);
-          }
-        }
-
-        const lastSevenAgo = new Date(today.getTime() - 6 * MS_PER_DAY);
-        const commitsLast7Days = dates.filter((d) => d >= lastSevenAgo).length;
-
-        const lastActive = daySet.size > 0 ? sortedDays[sortedDays.length - 1] : "";
-
-        rows.push({
-          teamId: team.id,
-          teamName: team.name,
-          memberName: name,
-          memberEmail: email,
-          totalCommits,
-          commitsPerWeek,
-          activeWeeks,
-          currentStreak,
-          longestStreak,
-          commitsLast7Days,
-          lastActive,
-        });
-      }
+      rows.push(...buildRows(team.id, team.name, accountNames, commits));
     }
 
     const headers = [
