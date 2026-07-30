@@ -82,14 +82,11 @@ model CommitRecord {
   @@unique([repositoryId, sha])
 }
 
-/**
- * A unit of work (issue, task, story) tracked within a sprint.
- *
- * A sprint is defined by a date range: any work item whose
- * [sprintStartDate, sprintEndDate] window contains today belongs to the
- * current sprint. Status values are free-form but conventionally one of
- * "todo", "in_progress", or "done".
- */
+// A unit of work (issue, task, story) tracked within a sprint.
+// A sprint is defined by a date range: any work item whose
+// [sprintStartDate, sprintEndDate] window contains today belongs to the
+// current sprint. Status values are free-form but conventionally one of
+// "todo", "in_progress", or "done".
 model WorkItem {
   id              String   @id @default(cuid())
   title           String
