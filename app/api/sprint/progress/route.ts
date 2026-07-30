@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { getCurrentSprintProgress } from "@/lib/sprint";
-import { handleApiError } from "@/src/lib/api";
+import { getCurrentSprintProgress } from "../../../../lib/sprint";
+import { handleApiError } from "../../../../src/lib/api";
 
 export const dynamic = "force-dynamic";
 
