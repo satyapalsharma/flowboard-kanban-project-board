@@ -1,9 +1,8 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import CommitChart from "@/components/team/CommitChart";
 import ActivityFeed from "@/components/ActivityFeed";
+import SprintOverview from "@/components/SprintOverview";
 
 interface VelocityTrendPoint {
   week: string;
@@ -63,6 +62,9 @@ export default function DashboardPage() {
       <h1>Dashboard</h1>
 
       {error && <p className="error">{error}</p>}
+
+      {/* Sprint overview */}
+      <SprintOverview />
 
       {/* Velocity chart */}
       <section className="card">
