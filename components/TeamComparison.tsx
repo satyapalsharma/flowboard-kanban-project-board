@@ -8,6 +8,7 @@ import {
   Legend,
   LinearScale,
   Tooltip,
+  type ChartOptions,
 } from "chart.js";
 import { Bar } from "react-chartjs-2";
 
@@ -102,7 +103,7 @@ export default function TeamComparison() {
     setError(null);
     try {
       const data = await request<ComparisonResponse>(
-        `/api/teams/comparison?teamIds=${ids.map(encodeURIComponent).join(",")}`
+        `/api/teams/comparison?teamIds=${ids.map(encodeURIComponent).join(",")}`,
       );
       setMetrics(Array.isArray(data.teams) ? data.teams : []);
     } catch (e) {
@@ -148,15 +149,14 @@ export default function TeamComparison() {
     };
   }, [metrics]);
 
-  const chartOptions = {
+  const chartOptions: ChartOptions<"bar"> = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
-      legend: { position: "top" as const },
+      legend: { position: "top" },
       tooltip: {
         callbacks: {
-          label: (ctx: { dataset: { label?: string }; parsed: { y: number } }) =>
-            `${ctx.dataset.label ?? ""}: ${ctx.parsed.y}`,
+          label: (ctx) => `${ctx.dataset.label ?? ""}: ${ctx.parsed.y}`,
         },
       },
     },
