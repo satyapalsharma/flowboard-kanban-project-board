@@ -25,3 +25,62 @@ body {
     text-wrap: balance;
   }
 }
+
+/* Sprint overview */
+.sprint-overview .sprint-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.sprint-progress-bar {
+  width: 100%;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: var(--foreground);
+  opacity: 0.15;
+  overflow: hidden;
+}
+
+.sprint-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: #22c55e;
+  transition: width 0.4s ease;
+}
+
+.sprint-progress-percent {
+  margin: 0;
+  font-weight: 600;
+}
+
+.sprint-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 1.5rem;
+}
+
+.sprint-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.sprint-stat-label {
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+
+.sprint-stat strong {
+  font-size: 1.25rem;
+}
+
+.sprint-stat-completed strong {
+  color: #22c55e;
+}
+
+.sprint-stat-remaining strong {
+  color: #f59e0b;
+}
