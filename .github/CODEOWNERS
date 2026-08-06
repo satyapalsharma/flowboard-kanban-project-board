@@ -1,0 +1,28 @@
+# Code owners for the DevSync repository.
+#
+# Each line is a file pattern followed by one or more owners. Owners are
+# automatically requested for review when a PR touches matching files.
+# Learn more: https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything else
+* @your-username
+
+# Application source code
+/src/ @your-username
+/app/ @your-username
+
+# Shared libraries and utilities
+/src/lib/ @your-username
+/src/components/ @your-username
+
+# Database layer
+/prisma/ @your-username
+
+# Types
+/src/types/ @your-username
+
+# Configuration and tooling
+*.config.* @your-username
+package.json @your-username
+package-lock.json @your-username
+tsconfig.json @your-username
