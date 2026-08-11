@@ -1,12 +1,25 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import type { User, Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { resolveCurrentUserId } from "@/lib/current-user";
 import { toAppError } from "@/lib/errors";
-import type {
-  DigestFrequency,
-  DigestSettings,
-} from "@/types/digest-settings";
+
+/** Digest email frequency options. */
+type DigestFrequency = "DAILY" | "WEEKLY";
+
+/** The current user's digest email preferences. */
+interface DigestSettings {
+  digestFrequency: DigestFrequency;
+  digestIncludePRs: boolean;
+  digestIncludeCommits: boolean;
+}
+
+/**
+ * A User as persisted by Prisma, extended with the digest preferences that are
+ * stored on the User record.
+ */
+type DigestUser = User & DigestSettings;
 
 const frequencySchema = z.enum(["DAILY", "WEEKLY"]);
 
@@ -20,11 +33,7 @@ const updateSettingsSchema = z
     message: "At least one preference must be provided",
   });
 
-function toSettings(user: {
-  digestFrequency: DigestFrequency;
-  digestIncludePRs: boolean;
-  digestIncludeCommits: boolean;
-}): DigestSettings {
+function toSettings(user: DigestUser): DigestSettings {
   return {
     digestFrequency: user.digestFrequency,
     digestIncludePRs: user.digestIncludePRs,
@@ -39,7 +48,7 @@ export async function GET(req: Request) {
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    return NextResponse.json({ settings: toSettings(user) });
+    return NextResponse.json({ settings: toSettings(user as DigestUser) });
   } catch (error) {
     return NextResponse.json(
       { error: toAppError(error).message },
@@ -63,10 +72,10 @@ export async function PATCH(req: Request) {
 
     const user = await prisma.user.update({
       where: { id: userId },
-      data: parsed.data,
+      data: parsed.data as unknown as Prisma.UserUpdateInput,
     });
 
-    return NextResponse.json({ settings: toSettings(user) });
+    return NextResponse.json({ settings: toSettings(user as DigestUser) });
   } catch (error) {
     return NextResponse.json(
       { error: toAppError(error).message },
