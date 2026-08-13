@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/src/lib/db";
-import { hashPassword } from "@/src/lib/auth";
-import { ConflictError, ValidationError } from "@/src/lib/errors";
-import { handleApiError } from "@/src/lib/api";
+import { prisma as db } from "@/lib/db";
+import { hashPassword } from "@/lib/auth";
+import { ConflictError, ValidationError } from "@/lib/errors";
+import { handleApiError } from "@/lib/api";
 import type { Prisma } from "@prisma/client";
 
 const registerSchema = z.object({
