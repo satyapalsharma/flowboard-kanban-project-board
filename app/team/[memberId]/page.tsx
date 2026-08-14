@@ -1,13 +1,67 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import CommitChart from "@/components/team/CommitChart";
-import type { MemberProfile } from "@/lib/members/types";
 
 interface PageProps {
   params: Promise<{ memberId: string }> | { memberId: string };
 }
 
 type MemberApiError = { error: string };
+
+interface TeamRef {
+  id: string;
+  name: string;
+}
+
+interface MemberStats {
+  totalCommits: number;
+  commitsPerWeek: number;
+  currentStreak: number;
+  longestStreak: number;
+  activeDays: number;
+}
+
+interface CommitPoint {
+  week: string;
+  commits: number;
+}
+
+interface RecentCommit {
+  id: string;
+  message: string;
+  repo?: string | null;
+  sha: string;
+  date: string;
+}
+
+interface MemberProfile {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  role: string;
+  teams: TeamRef[];
+  stats: MemberStats;
+  commitsPerWeek: CommitPoint[];
+  recentActivity: RecentCommit[];
+}
+
+function CommitChart({ data }: { data: CommitPoint[] }) {
+  const max = Math.max(...data.map((d) => d.commits), 1);
+  return (
+    <div className="flex h-48 items-end gap-2">
+      {data.map((d) => (
+        <div key={d.week} className="flex h-full flex-1 flex-col justify-end gap-1">
+          <div
+            className="w-full rounded-t bg-indigo-500"
+            style={{ height: `${(d.commits / max) * 100}%` }}
+            title={`${d.commits} commits`}
+          />
+          <span className="truncate text-center text-[10px] text-slate-400">{d.week}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 async function fetchMember(memberId: string): Promise<MemberProfile | null> {
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
