@@ -34,11 +34,18 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       );
     }
 
-    // Find or create the invited user by email.
+    // Find or create the invited user by email. Newly invited users have no
+    // password yet, so we store an unusable placeholder hash and derive a
+    // display name from the email address. They can set a real password when
+    // they accept the invitation.
     const invitedUser = await prisma.user.upsert({
       where: { email: parsed.data.email },
       update: {},
-      create: { email: parsed.data.email },
+      create: {
+        email: parsed.data.email,
+        passwordHash: "",
+        name: parsed.data.email.split("@")[0] || parsed.data.email,
+      },
     });
 
     // Prevent duplicate memberships.
