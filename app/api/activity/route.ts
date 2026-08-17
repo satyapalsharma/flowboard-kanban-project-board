@@ -42,7 +42,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     if (repoIds.length > 0) {
       const commits = await prisma.commitRecord.findMany({
         where: { repositoryId: { in: repoIds } },
-        orderBy: { date: "desc" },
+        orderBy: { committedAt: "desc" },
         take: 30,
       });
 
@@ -52,8 +52,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         events.push({
           type: "commit",
           message: commit.message,
-          author: commit.author,
-          date: commit.date.toISOString(),
+          author: commit.authorName,
+          date: commit.committedAt.toISOString(),
           repo: repoMap.get(commit.repositoryId) ?? "unknown",
         });
       }
