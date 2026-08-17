@@ -37,7 +37,7 @@ export interface DigestOptions {
  * Generates a team velocity digest for the given team and date range.
  *
  * Summarizes total commits and top contributors based on the commit records
- * belonging to the team's members within the provided window.
+ * belonging to the team's repositories within the provided window.
  */
 export async function generateTeamDigest(
   teamId: string,
@@ -45,7 +45,6 @@ export async function generateTeamDigest(
 ): Promise<TeamDigest> {
   const team = await prisma.team.findUnique({
     where: { id: teamId },
-    include: { members: true },
   });
 
   if (!team) {
@@ -54,19 +53,18 @@ export async function generateTeamDigest(
 
   const commits = await prisma.commitRecord.findMany({
     where: {
-      member: { teamId },
+      repository: { teamId },
       committedAt: {
         gte: options.since,
         lte: options.until,
       },
     },
-    include: { member: true },
   });
 
   const contributorMap = new Map<string, DigestContributor>();
 
   for (const commit of commits) {
-    const name = commit.authorName || commit.member.name || "Unknown";
+    const name = commit.authorName || "Unknown";
     const existing = contributorMap.get(name);
     if (existing) {
       existing.commitCount += 1;
