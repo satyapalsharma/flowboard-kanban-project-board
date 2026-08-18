@@ -7,6 +7,12 @@
   --foreground: #171717;
 }
 
+/* Class-based dark mode (overrides system preference when explicitly set) */
+.dark:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #0a0a0a;

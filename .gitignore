@@ -132,3 +132,4 @@ jspm_packages/
 .cache/
 .tmp/
 .temp/
+.aider*
