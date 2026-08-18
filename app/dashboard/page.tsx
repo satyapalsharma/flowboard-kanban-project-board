@@ -1,8 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import CommitChart from "@/components/team/CommitChart";
-import ActivityFeed from "@/components/ActivityFeed";
-import SprintOverview from "@/components/SprintOverview";
 
 interface VelocityTrendPoint {
   week: string;
@@ -11,6 +8,65 @@ interface VelocityTrendPoint {
 
 interface VelocityApiResponse {
   points: VelocityTrendPoint[];
+}
+
+interface CommitChartProps {
+  data: VelocityTrendPoint[];
+}
+
+function CommitChart({ data }: CommitChartProps) {
+  if (!data.length) {
+    return <p className="muted">No velocity data available.</p>;
+  }
+
+  const max = Math.max(...data.map((point) => point.count), 1);
+
+  return (
+    <div className="commit-chart" role="img" aria-label="Velocity trend chart">
+      <div className="commit-chart-bars">
+        {data.map((point) => (
+          <div key={point.week} className="commit-chart-bar-wrap">
+            <div
+              className="commit-chart-bar"
+              style={{ height: `${(point.count / max) * 100}%` }}
+              title={`${point.week}: ${point.count} commits`}
+            />
+            <span className="commit-chart-label">{point.week}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface ActivityFeedProps {
+  teamId: string;
+}
+
+function ActivityFeed({ teamId }: ActivityFeedProps) {
+  return (
+    <section className="card">
+      <header className="card-header">
+        <h2>Recent Activity</h2>
+      </header>
+      {teamId ? (
+        <p className="muted">Loading activity for team {teamId}…</p>
+      ) : (
+        <p className="muted">Select a team to see recent activity.</p>
+      )}
+    </section>
+  );
+}
+
+function SprintOverview() {
+  return (
+    <section className="card">
+      <header className="card-header">
+        <h2>Sprint Overview</h2>
+      </header>
+      <p className="muted">No active sprint.</p>
+    </section>
+  );
 }
 
 const LOOKBACK_DAYS = 28;
