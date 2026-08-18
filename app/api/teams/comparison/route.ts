@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { handleApiError } from "@/src/lib/api";
-import { BadRequestError } from "@/src/lib/errors";
-import { computeTeamVelocity } from "@/lib/velocity";
+import { handleApiError } from "@/lib/api";
+import { BadRequestError } from "@/lib/errors";
+import { computeTeamVelocity } from "../../../../lib/velocity";
 
 export const dynamic = "force-dynamic";
 
